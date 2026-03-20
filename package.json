@@ -1,0 +1,38 @@
+{
+  "name": "virtual-office",
+  "version": "1.0.0",
+  "description": "Virtual Office Ecosystem - AI agents coordinated via WhatsApp/Telegram",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "whatsapp:connect": "tsx src/bridge/whatsapp-connect.ts"
+  },
+  "dependencies": {
+    "@fastify/cors": "^9.0.1",
+    "@fastify/websocket": "^10.0.1",
+    "@hapi/boom": "^10.0.1",
+    "@whiskeysockets/baileys": "^6.7.21",
+    "dotenv": "^16.4.5",
+    "fastify": "^4.28.1",
+    "node-telegram-bot-api": "^0.66.0",
+    "openai": "^4.52.7",
+    "p-queue": "^9.1.0",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0",
+    "sql.js": "^1.10.3",
+    "ws": "^8.18.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.1.0",
+    "@types/node-telegram-bot-api": "^0.64.6",
+    "@types/qrcode": "^1.5.6",
+    "@types/qrcode-terminal": "^0.12.2",
+    "@types/sql.js": "^1.4.9",
+    "@types/ws": "^8.5.12",
+    "tsx": "^4.16.5",
+    "typescript": "^5.5.4"
+  }
+}

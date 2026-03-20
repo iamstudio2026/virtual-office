@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Virtual Office - Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    :root {
+      --primary: #6366F1;
+      --primary-dark: #4F46E5;
+      --secondary: #0F0F1A;
+      --surface: #1A1A2E;
+      --surface-light: #25253D;
+      --surface-lighter: #35355A;
+      --text: #F8FAFC;
+      --text-muted: #94A3B8;
+      --accent-green: #22C55E;
+      --accent-amber: #F59E0B;
+      --accent-red: #EF4444;
+      --accent-blue: #3B82F6;
+      --accent-purple: #A855F7;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--secondary);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .dashboard-bg {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: 
+        radial-gradient(ellipse at 20% 20%, rgba(99, 102, 241, 0.1) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(168, 85, 247, 0.1) 0%, transparent 50%),
+        var(--secondary);
+      z-index: -1;
+    }
+
+    .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 32px;
+      padding: 20px 24px;
+      background: var(--surface);
+      border-radius: 16px;
+      border: 1px solid var(--surface-light);
+    }
+
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon { font-size: 32px; }
+    .logo h1 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 24px;
+      background: linear-gradient(135deg, var(--primary), var(--accent-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .connection-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      background: var(--surface-light);
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      animation: pulse 2s infinite;
+    }
+
+    .status-dot.offline { background: var(--accent-red); animation: none; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 900px) {
+      .stats-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 16px;
+      border: 1px solid var(--surface-light);
+      text-align: center;
+    }
+
+    .stat-icon { font-size: 24px; margin-bottom: 8px; }
+    .stat-value { font-size: 28px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+    .stat-label { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      gap: 24px;
+    }
+
+    @media (max-width: 1000px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 20px;
+      border: 1px solid var(--surface-light);
+      margin-bottom: 24px;
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .agents-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    .agent-card {
+      background: var(--surface-light);
+      border-radius: 10px;
+      padding: 16px;
+      border: 1px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .agent-card:hover { border-color: var(--primary); }
+    .agent-card.cto { border-color: var(--accent-purple); }
+
+    .agent-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .agent-avatar { font-size: 32px; }
+    .agent-name { font-size: 16px; font-weight: 600; }
+    .agent-role { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
+
+    .agent-status {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .agent-status.idle { background: var(--surface); color: var(--text-muted); }
+    .agent-status.working { background: rgba(34, 197, 94, 0.2); color: var(--accent-green); }
+    .agent-status.thinking { background: rgba(245, 158, 11, 0.2); color: var(--accent-amber); }
+
+    .quick-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .quick-btn {
+      padding: 10px 16px;
+      background: var(--surface-light);
+      border: 1px solid var(--surface-lighter);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .quick-btn:hover { background: var(--primary); border-color: var(--primary); }
+
+    .command-input {
+      width: 100%;
+      padding: 14px 16px;
+      background: var(--surface-light);
+      border: 2px solid transparent;
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: 'Inter', sans-serif;
+      transition: border-color 0.2s;
+    }
+
+    .command-input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .command-input::placeholder { color: var(--text-muted); }
+
+    .send-btn {
+      margin-top: 12px;
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      border: none;
+      border-radius: 10px;
+      color: white;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .send-btn:hover { transform: translateY(-1px); }
+
+    .response-area {
+      margin-top: 16px;
+      padding: 14px;
+      background: var(--surface-light);
+      border-radius: 10px;
+      font-size: 13px;
+      white-space: pre-wrap;
+      font-family: 'JetBrains Mono', monospace;
+      max-height: 250px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .response-area.show { display: block; }
+
+    .task-list { max-height: 300px; overflow-y: auto; }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: var(--surface-light);
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    .task-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .task-dot.pending { background: var(--text-muted); }
+    .task-dot.in_progress { background: var(--accent-amber); }
+    .task-dot.completed { background: var(--accent-green); }
+
+    .task-info { flex: 1; min-width: 0; }
+    .task-title { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .task-meta { font-size: 11px; color: var(--text-muted); }
+
+    .tab-container {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      padding: 6px 12px;
+      background: var(--surface-light);
+      border: none;
+      border-radius: 6px;
+      color: var(--text-muted);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active { background: var(--primary); color: white; }
+    .tab-btn:hover:not(.active) { background: var(--surface-lighter); }
+
+    .product-item {
+      display: flex;
+      align-items: center;
+      padding: 12px;
+      border-bottom: 1px solid var(--surface-light);
+      gap: 12px;
+    }
+    .product-item:last-child { border-bottom: none; }
+    .product-icon { font-size: 24px; }
+    .product-info { flex: 1; min-width: 0; }
+    .product-title { font-weight: 500; margin-bottom: 4px; }
+    .product-title a { color: var(--text); text-decoration: none; }
+    .product-title a:hover { color: var(--primary); text-decoration: underline; }
+    .product-meta { display: flex; gap: 10px; font-size: 11px; color: var(--text-muted); }
+    .product-status.final { color: var(--accent-green); }
+    .product-status.draft { color: var(--accent-amber); }
+    .product-actions { display: flex; gap: 8px; }
+    .product-btn { 
+      width: 32px; height: 32px; 
+      display: flex; align-items: center; justify-content: center;
+      background: var(--surface-light); 
+      border-radius: 6px; 
+      text-decoration: none;
+      font-size: 14px;
+    }
+    .product-btn:hover { background: var(--surface-lighter); }
+
+    .activity-item {
+      padding: 10px;
+      border-bottom: 1px solid var(--surface-light);
+      font-size: 12px;
+    }
+
+    .activity-item:last-child { border-bottom: none; }
+    .activity-time { color: var(--text-muted); font-size: 10px; font-family: 'JetBrains Mono', monospace; }
+    .activity-content { margin-top: 4px; }
+
+    .telegram-msg {
+      padding: 12px;
+      background: var(--surface-light);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      border-left: 3px solid var(--primary);
+    }
+
+    .telegram-msg.outgoing {
+      border-left-color: var(--accent-green);
+    }
+
+    .telegram-msg.incoming {
+      border-left-color: var(--accent-blue);
+    }
+
+    .telegram-msg-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .telegram-msg-from {
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .telegram-msg-time {
+      color: var(--text-muted);
+      font-size: 10px;
+    }
+
+    .telegram-msg-content {
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    .telegram-msg-response {
+      margin-top: 8px;
+      padding: 8px;
+      background: var(--surface);
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .msg-scroll {
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .charts-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 800px) {
+      .charts-row { grid-template-columns: 1fr; }
+    }
+
+    .chart-container { height: 200px; }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--surface); }
+    ::-webkit-scrollbar-thumb { background: var(--surface-lighter); border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div class="dashboard-bg"></div>
+  
+  <div class="container">
+    <header>
+      <div class="logo">
+        <span class="logo-icon">🏢</span>
+        <h1>Virtual Office</h1>
+      </div>
+      <div class="connection-badge">
+        <div class="status-dot" id="connection-dot"></div>
+        <span id="connection-status">Conectando...</span>
+      </div>
+    </header>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon">👥</div>
+        <div class="stat-value" id="stat-agents">0</div>
+        <div class="stat-label">Agentes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">📋</div>
+        <div class="stat-value" id="stat-pending">0</div>
+        <div class="stat-label">Pendientes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">⚡</div>
+        <div class="stat-value" id="stat-progress">0</div>
+        <div class="stat-label">En Progreso</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">✅</div>
+        <div class="stat-value" id="stat-done">0</div>
+        <div class="stat-label">Completadas</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">📊</div>
+        <div class="stat-value" id="stat-today">0</div>
+        <div class="stat-label">Hoy</div>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="card">
+        <div class="card-title">📊 Productividad</div>
+        <div class="chart-container">
+          <canvas id="agentChart"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">📈 Estado de Tareas</div>
+        <div class="chart-container">
+          <canvas id="taskChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <div class="left-col">
+        <div class="card">
+          <div class="card-title">🤖 Agentes</div>
+          <div class="agents-grid" id="agents-container"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📝 Tareas</div>
+          <div class="tab-container">
+            <button class="tab-btn active" data-filter="all">Todas</button>
+            <button class="tab-btn" data-filter="pending">Pendientes</button>
+            <button class="tab-btn" data-filter="in_progress">En Progreso</button>
+            <button class="tab-btn" data-filter="completed">Completadas</button>
+          </div>
+          <div class="task-list" id="task-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📦 Productos/Entregables</div>
+          <div id="products-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📡 Actividad Reciente</div>
+          <div id="activity-feed"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">💬 Mensajes Recientes</div>
+          <div id="telegram-messages"></div>
+        </div>
+      </div>
+
+      <div class="right-col">
+        <div class="card">
+          <div class="card-title">💬 Comandos Rápidos</div>
+          
+          <div class="quick-actions">
+            <button class="quick-btn" onclick="quickCommand('status')">📊 Status</button>
+            <button class="quick-btn" onclick="quickCommand('workers')">👥 Workers</button>
+            <button class="quick-btn" onclick="quickCommand('standup')">📋 Standup</button>
+            <button class="quick-btn" onclick="quickCommand('buscar tendencias IA 2026')">🔍 Buscar</button>
+            <button class="quick-btn" onclick="quickCommand('clima en Mexico')">🌤️ Clima</button>
+            <button class="quick-btn" onclick="quickCommand('noticias')">📰 Noticias</button>
+            <button class="quick-btn" onclick="quickCommand('resumen')">📊 Resumen</button>
+          </div>
+
+          <input type="text" class="command-input" id="command-input" placeholder="Escribe un comando...">
+          <button class="send-btn" onclick="sendCommand()">Enviar</button>
+          
+          <div class="response-area" id="response-area"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.origin;
+    let ws, tasks = [], filter = 'all';
+    let agentChart, taskChart;
+    let recentMessages = [];
+
+    function initCharts() {
+      agentChart = new Chart(document.getElementById('agentChart'), {
+        type: 'bar',
+        data: {
+          labels: ['Alpha', 'Beta', 'Gamma'],
+          datasets: [{ label: 'Completadas', data: [0,0,0], backgroundColor: ['#6366F1','#22C55E','#F59E0B'], borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#25253D' }, ticks: { color: '#94A3B8' } }, x: { grid: { display: false }, ticks: { color: '#94A3B8' } } } }
+      });
+
+      taskChart = new Chart(document.getElementById('taskChart'), {
+        type: 'doughnut',
+        data: { labels: ['Pendientes','En Progreso','Completadas'], datasets: [{ data: [0,0,0], backgroundColor: ['#94A3B8','#F59E0B','#22C55E'], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#94A3B8', padding: 15 } } } }
+      });
+    }
+
+    function connectWS() {
+      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(protocol + '//' + location.host + '/ws/office');
+      
+      ws.onopen = () => {
+        document.getElementById('connection-status').textContent = 'Conectado';
+        document.getElementById('connection-dot').classList.remove('offline');
+      };
+
+      ws.onmessage = (e) => {
+        const d = JSON.parse(e.data);
+        if (d.type === 'state') updateUI(d.data);
+        if (d.type === 'taskCompleted') { loadTasks(); }
+        if (d.type === 'telegramMessage' || d.type === 'telegramResponse') {
+          handleTelegramEvent(d);
+        }
+      };
+
+      ws.onclose = () => {
+        document.getElementById('connection-status').textContent = 'Reconectando...';
+        document.getElementById('connection-dot').classList.add('offline');
+        setTimeout(connectWS, 3000);
+      };
+    }
+
+    function updateUI(state) {
+      const container = document.getElementById('agents-container');
+      let html = '';
+      
+      if (state.cto) {
+        html += `<div class="agent-card cto"><div class="agent-top"><span class="agent-avatar">${state.cto.avatar || '🎯'}</span><div><div class="agent-name">${state.cto.name}</div><div class="agent-role">CTO</div></div></div><span class="agent-status ${state.cto.status}">${state.cto.status}</span></div>`;
+      }
+      
+      if (state.workers) {
+        state.workers.forEach(w => {
+          const avatar = { research: '🔍', dev: '💻', design: '🎨' }[w.role] || '🤖';
+          html += `<div class="agent-card" onclick="quickCommand('ping ${w.name}')"><div class="agent-top"><span class="agent-avatar">${avatar}</span><div><div class="agent-name">${w.name}</div><div class="agent-role">${w.role}</div></div></div><span class="agent-status ${w.status}">${w.status}</span>${w.currentTask ? `<div style="font-size:11px;color:#94A3B8;margin-top:8px">📋 ${w.currentTask}</div>` : ''}</div>`;
+        });
+      }
+      
+      container.innerHTML = html;
+      document.getElementById('stat-agents').textContent = state.workers?.filter(w => w.status !== 'offline').length || 0;
+    }
+
+    async function loadTasks() {
+      const res = await fetch(API + '/api/tasks');
+      const { tasks: t } = await res.json();
+      tasks = t || [];
+      updateStats();
+      renderTasks();
+    }
+
+    function updateStats() {
+      const pending = tasks.filter(t => t.status === 'pending').length;
+      const progress = tasks.filter(t => t.status === 'in_progress').length;
+      const done = tasks.filter(t => t.status === 'completed').length;
+      const today = tasks.filter(t => t.completed_at && new Date(t.completed_at).toDateString() === new Date().toDateString()).length;
+      
+      document.getElementById('stat-pending').textContent = pending;
+      document.getElementById('stat-progress').textContent = progress;
+      document.getElementById('stat-done').textContent = done;
+      document.getElementById('stat-today').textContent = today;
+
+      taskChart.data.datasets[0].data = [pending, progress, done];
+      taskChart.update();
+
+      const counts = { alpha: 0, beta: 0, gamma: 0 };
+      tasks.filter(t => t.status === 'completed').forEach(t => {
+        const n = (t.assigned_to || '').toLowerCase();
+        if (n.includes('alpha')) counts.alpha++;
+        else if (n.includes('beta')) counts.beta++;
+        else if (n.includes('gamma')) counts.gamma++;
+      });
+      agentChart.data.datasets[0].data = [counts.alpha, counts.beta, counts.gamma];
+      agentChart.update();
+    }
+
+    function renderTasks() {
+      const container = document.getElementById('task-list');
+      const filtered = filter === 'all' ? tasks : tasks.filter(t => t.status === filter);
+      
+      if (filtered.length === 0) {
+        container.innerHTML = '<div style="color:#94A3B8;text-align:center;padding:20px">No hay tareas</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.slice(0, 15).map(t => `
+        <div class="task-item">
+          <div class="task-dot ${t.status}"></div>
+          <div class="task-info">
+            <div class="task-title">${t.title}</div>
+            <div class="task-meta">${t.assigned_to || 'Sin asignar'} • ${new Date(t.created_at).toLocaleDateString()}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function loadProducts() {
+      const res = await fetch(API + '/api/products');
+      const { products } = await res.json();
+      const container = document.getElementById('products-list');
+      
+      if (!products || products.length === 0) {
+        container.innerHTML = '<div style="color:#94A3B8;text-align:center;padding:20px">Sin productos. Usa "ejecutar [tema]" para crear uno.</div>';
+        return;
+      }
+
+      const typeIcon = { research: '🔍', code: '💻', design: '🎨' };
+      const statusIcon = { draft: '📝', final: '✅' };
+      
+      container.innerHTML = products.slice(0, 10).map(p => `
+        <div class="product-item">
+          <div class="product-icon">${typeIcon[p.type] || '📄'}</div>
+          <div class="product-info">
+            <div class="product-title"><a href="/products/${p.id}" target="_blank">${p.title}</a></div>
+            <div class="product-meta">
+              <span class="product-status ${p.status}">${statusIcon[p.status] || '📝'} ${p.status}</span>
+              <span class="product-type">${p.type}</span>
+              <span class="product-date">${new Date(p.created_at).toLocaleDateString()}</span>
+            </div>
+          </div>
+          <div class="product-actions">
+            <a href="/products/${p.id}" class="product-btn" target="_blank" title="Ver">👁️</a>
+            <a href="/api/products/${p.id}/file" class="product-btn" download title="Descargar">📥</a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function loadActivity() {
+      const res = await fetch(API + '/api/activity?limit=20');
+      const { activity } = await res.json();
+      const container = document.getElementById('activity-feed');
+      
+      if (!activity || activity.length === 0) {
+        container.innerHTML = '<div style="color:#94A3B8;text-align:center;padding:20px">Sin actividad</div>';
+        return;
+      }
+
+      container.innerHTML = activity.slice(0, 15).map(a => `
+        <div class="activity-item">
+          <div class="activity-time">${new Date(a.timestamp).toLocaleTimeString()}</div>
+          <div class="activity-content"><strong>${a.agent_id || 'System'}</strong>: ${a.action}</div>
+        </div>
+      `).join('');
+    }
+
+    async function sendCommand() {
+      const input = document.getElementById('command-input');
+      const response = document.getElementById('response-area');
+      const cmd = input.value.trim();
+      
+      if (!cmd) return;
+      
+      response.classList.add('show');
+      response.textContent = '⏳ Procesando...';
+
+      try {
+        const res = await fetch(API + '/api/command', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ command: cmd, from: 'dashboard' })
+        });
+        const data = await res.json();
+        response.textContent = data.message || '✅ Listo';
+        input.value = '';
+        setTimeout(() => { loadTasks(); loadProducts(); loadActivity(); }, 1000);
+      } catch (e) {
+        response.textContent = '❌ Error: ' + e.message;
+      }
+    }
+
+    function quickCommand(cmd) {
+      document.getElementById('command-input').value = cmd;
+      sendCommand();
+    }
+
+    function handleTelegramEvent(data) {
+      if (data.type === 'telegramMessage') {
+        const msg = data.data.incoming;
+        recentMessages.unshift({
+          type: 'incoming',
+          from: msg.from,
+          content: msg.content,
+          platform: msg.platform,
+          timestamp: data.timestamp,
+          response: data.data.response?.message || ''
+        });
+        if (recentMessages.length > 20) recentMessages.pop();
+      } else if (data.type === 'telegramResponse') {
+        if (recentMessages.length > 0 && data.data.message) {
+          recentMessages[0].response = data.data.message;
+        }
+      }
+      renderTelegramMessages();
+    }
+
+    function renderTelegramMessages() {
+      const container = document.getElementById('telegram-messages');
+      if (!container) return;
+      
+      if (recentMessages.length === 0) {
+        container.innerHTML = '<div class="msg-scroll"><div style="color:#94A3B8;text-align:center;padding:20px">Sin mensajes recientes</div></div>';
+        return;
+      }
+
+      container.innerHTML = '<div class="msg-scroll">' + recentMessages.map(m => `
+        <div class="telegram-msg ${m.type}">
+          <div class="telegram-msg-header">
+            <span class="telegram-msg-from">${m.type === 'incoming' ? '📥' : '📤'} ${m.from}</span>
+            <span class="telegram-msg-time">${new Date(m.timestamp).toLocaleTimeString()}</span>
+          </div>
+          <div class="telegram-msg-content">${m.content}</div>
+          ${m.response ? `<div class="telegram-msg-response">🤖 Respuesta: ${m.response.substring(0, 100)}${m.response.length > 100 ? '...' : ''}</div>` : ''}
+        </div>
+      `).join('') + '</div>';
+    }
+
+    async function loadTelegramMessages() {
+      try {
+        const res = await fetch(API + '/api/history');
+        const { history } = await res.json();
+        if (history && history.length > 0) {
+          recentMessages = history.slice(0, 10).map(h => ({
+            type: 'incoming',
+            from: h.user_id || 'Unknown',
+            content: h.command,
+            platform: h.platform || 'unknown',
+            timestamp: h.created_at,
+            response: h.response || ''
+          })).reverse();
+          renderTelegramMessages();
+        }
+      } catch (e) {
+        console.error('Error loading telegram messages:', e);
+      }
+    }
+
+    // Event listeners
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        filter = btn.dataset.filter;
+        renderTasks();
+      });
+    });
+
+    document.getElementById('command-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') sendCommand();
+    });
+
+    // Init
+    initCharts();
+    connectWS();
+    loadTasks();
+    loadProducts();
+    loadActivity();
+    loadTelegramMessages();
+    setInterval(loadActivity, 10000);
+    setInterval(loadProducts, 15000);
+  </script>
+</body>
+</html>
